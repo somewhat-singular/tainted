@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tainted: trajectory viewer</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="clarity.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="container blog" id="first-content">
+  <h1 class="title">Tainted: trajectory viewer</h1>
+  <p class="abstract">See which parts of an agent session the model wrote, and export the charts.</p>
+</header>
+<main class="container blog main">
+  <section class="bar" aria-label="Session">
+    <label class="grow">Session <select id="run"></select></label>
+    <button id="prev" type="button">Previous</button>
+    <button id="next" type="button">Next</button>
+    <label class="button file">Open a file<input id="file" type="file" accept=".jsonl,.json" multiple></label>
+  </section>
+  <p id="message" role="status"></p>
+  <dl id="stats"></dl>
+  <p id="links"></p>
+
+  <section class="bar" aria-label="Chart options">
+    <label>Chart <select id="type">
+      <option value="grid">Session, square by square</option>
+      <option value="runs">Tainted share by session</option>
+      <option value="learned">Read vs learned</option>
+      <option value="made">What the taint is made of</option>
+    </select></label>
+    <label id="scopeBox">Data <select id="scope"><option value="set">Whole set</option><option value="run">This session</option></select></label>
+    <label id="chunkBox">Characters per square <select id="chunk"><option>25</option><option selected>50</option><option>100</option><option>250</option><option>500</option></select></label>
+    <label class="check" id="backBox"><input id="back" type="checkbox" checked> Show read-back text</label>
+    <label class="check"><input id="split" type="checkbox"> Split words and tool calls</label>
+  </section>
+  <section class="bar" aria-label="Chart text and export">
+    <label class="grow">Title <input id="title" type="text" placeholder="Automatic"></label>
+    <label class="grow">Subtitle <input id="subtitle" type="text" placeholder="Automatic"></label>
+    <button id="png" type="button">Save PNG</button>
+    <button id="svg" type="button">Save SVG</button>
+  </section>
+  <figure id="chart"></figure>
+  <p class="caption" id="hint">Click a square to jump to that point in the transcript.</p>
+
+  <h2>Transcript</h2>
+  <div class="bar"><label>Show <select id="filter">
+    <option value="all">Everything</option><option value="bad">Tainted only</option><option value="back">Read-back only</option><option value="safe">Safe only</option>
+  </select></label><span id="count"></span></div>
+  <div id="transcript" tabindex="0" aria-label="Transcript"></div>
+
+  <h2>All sessions</h2>
+  <div class="scroll"><table id="table"><thead></thead><tbody></tbody></table></div>
+</main>
+<footer class="container"><p>Charts follow the <a href="https://github.com/lorenmt/clarity-template">Clarity</a> template. Files stay on this computer.</p></footer>
+<div id="tip" hidden></div>
+<script src="app.js"></script>
+</body>
+</html>

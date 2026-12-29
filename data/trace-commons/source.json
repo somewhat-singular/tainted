@@ -1,0 +1,5 @@
+{
+  "name": "Trace Commons (CC-BY-4.0)",
+  "dataset": "https://huggingface.co/datasets/trace-commons/agent-traces",
+  "file": "https://huggingface.co/datasets/trace-commons/agent-traces/blob/112ebd4d03ce852b00e935d523107c3d0c9a65bf/sessions/claude_code/{name}"
+}
