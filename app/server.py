@@ -69,7 +69,7 @@ def listing():
 def chart(q):
     get = lambda k, d="": q.get(k, [d])[0]
     o = {"chunk": min(5000, max(10, int(get("chunk", "50")))), "back": get("back", "1") == "1", "split": get("split") == "1",
-         "title": get("title")[:200], "subtitle": get("subtitle")[:300]}
+         "screen": True, "title": get("title")[:200], "subtitle": get("subtitle")[:300]}
     kind, scope = get("type", "grid"), get("scope", "run")
     if kind not in charts.TYPES:
         raise ValueError("Unknown chart type")

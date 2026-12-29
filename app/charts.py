@@ -2,13 +2,17 @@
 import base64, math
 from collections import Counter
 from html import escape
+from types import SimpleNamespace as Layout
 from pathlib import Path
 from taint import SAFE, SAID, DID, BACK
 
 BG, INK, MUTED = "#fcfcfb", "#353535", "#666667"
 GREY, RED, AMBER, PINK = "#d3d2cc", "#c9302c", "#e39a00", "#eba39d"
-W, M = 1000, 40
-COLS = 200  # squares per row in the session grid
+# Two layouts: large type for article images, standard type sizes for the page. cols = squares per row in the session grid.
+ARTICLE = Layout(W=1000, M=40, cols=200, title=32, sub=18, legend=16, text=18, small=15, value=17, wrap=(50, 92), top=58, lead=(40, 26),
+                 bars=380, axis=58, band=62, step=130, row=46, bar=32, left=290)
+SCREEN = Layout(W=1120, M=20, cols=180, title=16, sub=14, legend=12, text=14, small=12, value=14, wrap=(110, 140), top=30, lead=(22, 20),
+                bars=220, axis=44, band=28, step=76, row=28, bar=18, left=220)
 FONT = Path(__file__).parent / "static/fonts"
 TYPES = {"grid": "One run, square by square", "runs": "Tainted share, run by run",
          "learned": "What is read, what is learned", "made": "What the tainted text is made of"}
@@ -44,12 +48,17 @@ def _colors(o):
     return c
 
 
+def _layout(o):
+    return SCREEN if o.get("screen") else ARTICLE
+
+
 def _frame(title, subtitle, o, body, height, attrs="", legend=True):
-    out, y = [], 58
-    for l in _wrap(title, 50):
-        out.append(_t(M, y, l, 32, 600)); y += 40
-    for l in _wrap(subtitle, 92):
-        out.append(_t(M, y - 4, l, 18, fill=MUTED)); y += 26
+    L = _layout(o)
+    W, M, out, y = L.W, L.M, [], L.top
+    for l in _wrap(title, L.wrap[0]):
+        out.append(_t(M, y, l, L.title, 600)); y += L.lead[0]
+    for l in _wrap(subtitle, L.wrap[1]):
+        out.append(_t(M, y - 4, l, L.sub, fill=MUTED)); y += L.lead[1]
     if legend:
         items = [(GREY, "Safe")] + ([(AMBER, "Model's words"), (RED, "Model's tool calls")] if o["split"]
                                     else [(RED, "Tainted: written by the model")])
@@ -57,10 +66,11 @@ def _frame(title, subtitle, o, body, height, attrs="", legend=True):
             items.append((PINK, "Read back: its own text in a tool result"))
         x = M
         for c, s in items:
-            out += [_r(x, y, 16, 16, c), _t(x + 24, y + 14, s, 16, fill=MUTED)]; x += 50 + len(s) * 8.9
-        y += 22
-    y += 18
-    H = y + height + 34
+            k = L.legend
+            out += [_r(x, y, k, k, c), _t(x + k * 1.5, y + k * .875, s, k, fill=MUTED)]; x += k * 3.125 + len(s) * k * .55625
+        y += L.legend + 6
+    y += 18 if L is ARTICLE else 10
+    H = y + height + (34 if L is ARTICLE else 18)
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H:.0f}" width="{W}" height="{H:.0f}" role="img" '
             f'aria-label="{escape(title)}. {escape(subtitle)}" data-top="{y}" {attrs}>{_style()}'
             f'<rect width="{W}" height="{H:.0f}" fill="{BG}"/>{"".join(out)}<g transform="translate(0 {y})">{body}</g></svg>')
@@ -82,8 +92,9 @@ def chunk_classes(mask, size):
 
 def grid(run, o):
     cs, col = chunk_classes(run.mask, o["chunk"]), _colors(o)
-    n, w = len(cs), W - 2 * M
-    cols = COLS  # same square size for every session, so sessions compare by height
+    L = _layout(o)
+    M, n, w = L.M, len(cs), L.W - 2 * L.M
+    cols = L.cols  # same square size for every session, so sessions compare by height
     cell, rows = w / cols, math.ceil(n / cols)
     gap = cell * .14
     paths = {}
@@ -109,11 +120,12 @@ def _parts(s, o):
 def runs(rows, o):
     """rows: [(title, stats)]"""
     rows = sorted(rows, key=lambda r: (r[1]["said"] + r[1]["did"]) / r[1]["chars"])
-    h, left = 380, M + 58
+    L = _layout(o)
+    W, M, h, left = L.W, L.M, L.bars, L.M + L.axis
     step = (W - M - left) / len(rows); gap = min(3, step * .2)
     body = ""
     for v in (0, .25, .5, .75, 1):
-        body += _t(left - 12, h * (1 - v) + 6, f"{v:.0%}", 15, fill=MUTED, anchor="end")
+        body += _t(left - 12, h * (1 - v) + 6, f"{v:.0%}", L.small, fill=MUTED, anchor="end")
     for i, (name, s) in enumerate(rows):
         y = h
         for label, v, c in _parts(s, o):
@@ -127,18 +139,19 @@ def runs(rows, o):
 
 
 def learned(s, o):
-    w, y, body = W - 2 * M, 0, ""
+    L = _layout(o)
+    W, M, w, y, body = L.W, L.M, L.W - 2 * L.M, 0, ""
     bad = s["said"] + s["did"]
     for label, parts, n, note in (
             ("Everything in the transcript", _parts(s, o), s["chars"], f"{pct(bad, s['chars'])} tainted"),
             ("What standard fine-tuning learns to write", [p for p in _parts(s, o) if p[0] not in ("Safe", "Read back")], bad, "100% tainted")):
-        body += _t(M, y + 18, label) + _t(W - M, y + 18, note, weight=600, anchor="end")
+        body += _t(M, y + L.text, label, L.text) + _t(W - M, y + L.text, note, L.text, weight=600, anchor="end")
         x = M
         for name, v, c in parts:
             dw = w * v / n if n else 0
-            body += _r(x, y + 32, dw - (3 if x + dw < W - M - 1 else 0), 62, c, f"{name}: {pct(v, n)}"); x += dw
-        y += 130
-    return _frame(o["title"] or "Some of the text, all of the lesson", o["subtitle"] or "Share of characters", o, body, y - 34)
+            body += _r(x, y + L.text + 14 if L is ARTICLE else y + 24, dw - (3 if x + dw < W - M - 1 else 0), L.band, c, f"{name}: {pct(v, n)}"); x += dw
+        y += L.step
+    return _frame(o["title"] or "Some of the text, all of the lesson", o["subtitle"] or "Share of characters", o, body, y - (34 if L is ARTICLE else 20))
 
 
 def made(made_of, o, top=7):
@@ -146,11 +159,12 @@ def made(made_of, o, top=7):
     items = Counter(made_of).most_common()
     if len(items) > top + 1:
         items = items[:top] + [("Everything else", sum(v for _, v in items[top:]))]
-    left, big, body = 290, max(v for _, v in items), ""
+    L = _layout(o)
+    W, M, left, big, body = L.W, L.M, L.left, max(v for _, v in items), ""
     words = {"Model text", "Reasoning", "Conversation summary", "Subagent report"}
     for i, (k, v) in enumerate(items):
-        y, dw = i * 46, (W - M - left - 80) * v / big
-        body += _t(left - 14, y + 22, k, 17, anchor="end") + _r(left, y, dw, 32, AMBER if o["split"] and k in words else RED, f"{k}: {v:,} characters")
-        body += _t(left + dw + 10, y + 22, f"{v / tot:.0%}" if v / tot >= .005 else "<1%", 17, 600)
+        y, dw = i * L.row, (W - M - left - 80) * v / big
+        body += _t(left - 14, y + L.bar * .5 + 6, k, L.value, anchor="end") + _r(left, y, dw, L.bar, AMBER if o["split"] and k in words else RED, f"{k}: {v:,} characters")
+        body += _t(left + dw + 10, y + L.bar * .5 + 6, f"{v / tot:.0%}" if v / tot >= .005 else "<1%", L.value, 600)
     return _frame(o["title"] or "What the tainted text is made of", o["subtitle"] or f"Share of the {tot:,} characters the model wrote",
-                  o, body, len(items) * 46 - 14, legend=False)
+                  o, body, len(items) * L.row - (L.row - L.bar), legend=False)
