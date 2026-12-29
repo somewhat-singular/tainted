@@ -20,6 +20,8 @@ function params() {
     back: $("back").checked ? 1 : 0, split: $("split").checked ? 1 : 0, title: $("title").value, subtitle: $("subtitle").value });
 }
 
+const taint = r => (r.said + r.did) / r.chars;
+
 async function draw() {
   if (!current()) return;
   const no = ++chartNo, type = $("type").value;
@@ -130,7 +132,7 @@ $("chart").onclick = ev => {
   $("transcript").scrollTop += target.getBoundingClientRect().top - $("transcript").getBoundingClientRect().top - 80;
 };
 
-const COLS = [["title", "Session", r => r.title], ["taint", "Tainted", r => (r.said + r.did) / r.chars], ["back", "Read back", r => r.back / r.chars],
+const COLS = [["title", "Session", r => r.title], ["taint", "Tainted", taint], ["back", "Read back", r => r.back / r.chars],
   ["chars", "Characters", r => r.chars], ["calls", "Tool calls", r => r.calls], ["model", "Model", r => r.model]];
 function table() {
   $("table").tHead.replaceChildren(el("tr"));
@@ -154,7 +156,7 @@ async function list(pick) {
   const data = await (await api("/api/runs")).json();
   runs = data.runs;
   const groups = Map.groupBy ? Map.groupBy(runs, r => r.set) : runs.reduce((m, r) => m.set(r.set, [...(m.get(r.set) || []), r]), new Map());
-  $("run").replaceChildren(...[...groups].map(([name, rs]) => { const g = el("optgroup"); g.label = name; g.append(...rs.map(r => { const o = el("option", r.title); o.value = r.id; return o; })); return g; }));
+  $("run").replaceChildren(...[...groups].map(([name, rs]) => { const g = el("optgroup"); g.label = name; g.append(...rs.map(r => { const o = el("option", `${Math.round(100 * taint(r))}% tainted · ${r.title}`); o.value = r.id; return o; })); return g; }));
   if (runs.length) await select(pick || runs[0].id);
   if (!runs.length) say("No sessions found. Open a file, or start the server with a folder.");
   else if (data.skipped.length) say(`${data.skipped.length} files could not be read. First one: ${data.skipped[0]}`);

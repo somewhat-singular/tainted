@@ -18,7 +18,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 import charts, taint
 
 HERE = Path(__file__).parent
-MIME = {".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript", ".woff2": "font/woff2", ".txt": "text/plain"}
+MIME = {".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript", ".woff2": "font/woff2", ".svg": "image/svg+xml", ".txt": "text/plain"}
 MAX_UPLOAD = 200_000_000
 files, opened, raw = {}, {}, {}
 

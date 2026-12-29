@@ -4,21 +4,33 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tainted: trajectory viewer</title>
-<link rel="icon" href="data:,">
+<meta name="description" content="See which parts of an AI agent session the model wrote, square by square.">
+<link rel="icon" href="logo.svg">
 <link rel="stylesheet" href="clarity.css">
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
+<nav class="brand" aria-label="Somewhat Singular">
+  <a class="home" href="https://somewhat-singular.github.io/"><svg viewBox="100 170 570 470" aria-hidden="true"><path d="M140 470C180 380 245 380 285 430S390 480 430 390" fill="none" stroke="#FFB000" stroke-width="64" stroke-linecap="round"/><path d="M540 285L625 220V590" fill="none" stroke="#F4F6F8" stroke-width="72" stroke-linecap="round" stroke-linejoin="round"/></svg>Somewhat Singular</a>
+  <a href="https://somewhat-singular.github.io/#apps">All apps</a>
+</nav>
 <header class="container blog" id="first-content">
   <h1 class="title">Tainted: trajectory viewer</h1>
   <p class="abstract">See which parts of an agent session the model wrote, and export the charts.</p>
+  <p class="links"><a href="https://somewhatsingular.substack.com/p/tainted">Read the article</a> <a href="https://github.com/somewhat-singular/tainted">Get the code</a></p>
 </header>
 <main class="container blog main">
+  <section id="about">
+    <p>An AI agent session mixes text the model wrote with text it was given. Here, <b class="k bad">tainted</b> means written by the model: its words and its tool calls.
+      <b class="k back">Read back</b> is a line the model wrote earlier that returns in a tool result. <b class="k safe">Safe</b> is the rest: human messages, files, command output.</p>
+    <p class="frozen">These sessions are the two extremes of a public dataset, not typical ones. The charts of the whole set count every session.
+      To open your own sessions, <a href="https://github.com/somewhat-singular/tainted#run-it">run the viewer on your computer</a>.</p>
+  </section>
   <section class="bar" aria-label="Session">
     <label class="grow">Session <select id="run"></select></label>
     <button id="prev" type="button">Previous</button>
     <button id="next" type="button">Next</button>
-    <label class="button file">Open a file<input id="file" type="file" accept=".jsonl,.json" multiple></label>
+    <label class="button file live">Open a file<input id="file" type="file" accept=".jsonl,.json" multiple></label>
   </section>
   <p id="message" role="status"></p>
   <dl id="stats"></dl>
@@ -32,18 +44,38 @@
       <option value="made">What the taint is made of</option>
     </select></label>
     <label id="scopeBox">Data <select id="scope"><option value="set">Whole set</option><option value="run">This session</option></select></label>
-    <label id="chunkBox">Characters per square <select id="chunk"><option>25</option><option selected>50</option><option>100</option><option>250</option><option>500</option></select></label>
+    <label id="chunkBox" class="live">Characters per square <select id="chunk"><option>25</option><option selected>50</option><option>100</option><option>250</option><option>500</option></select></label>
     <label class="check" id="backBox"><input id="back" type="checkbox" checked> Show read-back text</label>
     <label class="check"><input id="split" type="checkbox"> Split words and tool calls</label>
   </section>
   <section class="bar" aria-label="Chart text and export">
-    <label class="grow">Title <input id="title" type="text" placeholder="Automatic"></label>
-    <label class="grow">Subtitle <input id="subtitle" type="text" placeholder="Automatic"></label>
+    <label class="grow live">Title <input id="title" type="text" placeholder="Automatic"></label>
+    <label class="grow live">Subtitle <input id="subtitle" type="text" placeholder="Automatic"></label>
     <button id="png" type="button">Save PNG</button>
     <button id="svg" type="button">Save SVG</button>
   </section>
   <figure id="chart"></figure>
-  <p class="caption" id="hint">Click a square to jump to that point in the transcript.</p>
+  <p class="caption" id="hint">Click a square to jump to that point in the transcript. One tainted character is enough to colour a square, so the chart shows a slightly higher share than the numbers above.</p>
+
+  <details id="method">
+    <summary>How it is counted</summary>
+    <p>Every character of the session gets one label, using fixed rules and no AI. The percentages are shares of all characters.</p>
+    <ul>
+      <li><b>Tainted</b>: the model's text, visible reasoning and tool calls, plus conversation summaries and subagent reports, which a model also wrote.</li>
+      <li><b>Read back</b>: when the model writes a file with a tool, each line is remembered, unless it had already appeared in text the model was given. If an identical line comes back in a later tool result, it is read back. Indentation and line numbers are ignored.</li>
+      <li><b>Safe</b>: everything else.</li>
+    </ul>
+    <h3>Limits</h3>
+    <ul>
+      <li>Lines under 20 characters are too common to attribute, so they count as safe. Without this limit, read-back text would go from 9.1% to 10.6% of the 28 example sessions.</li>
+      <li>A line changed since the model wrote it counts as safe, even if the change is small.</li>
+      <li>Files written through a shell command are not remembered. Their lines count as safe when they come back.</li>
+      <li>If another file happens to contain the same line, it is wrongly counted as read back.</li>
+      <li>Text a person pasted from a model counts as safe, because the session does not say where it came from.</li>
+      <li>Images, hidden reasoning and anything the session file does not record as a message are not counted.</li>
+    </ul>
+    <p>These limits affect the split between read back and safe much more than the tainted share, which depends on who produced the text. The rules are in <a href="https://github.com/somewhat-singular/tainted/blob/main/app/taint.py">taint.py</a>.</p>
+  </details>
 
   <h2>Transcript</h2>
   <div class="bar"><label>Show <select id="filter">
@@ -51,10 +83,14 @@
   </select></label><span id="count"></span></div>
   <div id="transcript" tabindex="0" aria-label="Transcript"></div>
 
-  <h2>All sessions</h2>
+  <h2>Compare the sessions</h2>
   <div class="scroll"><table id="table"><thead></thead><tbody></tbody></table></div>
 </main>
-<footer class="container"><p>Charts follow the <a href="https://github.com/lorenmt/clarity-template">Clarity</a> template. Files stay on this computer.</p></footer>
+<footer class="container">
+  <p>© 2026 Somewhat Singular. Code: <a href="https://github.com/somewhat-singular/tainted/blob/main/LICENSE">MIT licence</a>. The name and logo are not covered by it. <span class="live">Files stay on this computer.</span></p>
+  <p class="frozen">Sessions: <a href="https://huggingface.co/datasets/trace-commons/agent-traces">Trace Commons</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, converted to another format. Code inside the sessions may carry its own licence.</p>
+  <p>Page styles: <a href="https://github.com/lorenmt/clarity-template">Clarity</a>, <a href="CLARITY-LICENSE.txt">CC0</a>. Fonts: <a href="fonts/Poppins-OFL.txt">Poppins</a>, SIL Open Font License, and <a href="fonts/Charter-LICENSE.txt">Charter</a>, Bitstream licence.</p>
+</footer>
 <div id="tip" hidden></div>
 <script src="app.js"></script>
 </body>
