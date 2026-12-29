@@ -4,6 +4,7 @@ const el = (tag, text, cls) => { const e = document.createElement(tag); if (text
 const pct = (a, b) => b ? Math.round(100 * a / b) + "%" : "0%";
 const num = n => n.toLocaleString("en-US");
 const SHORT = 700;
+const FROZEN = "frozen" in document.documentElement.dataset; // static copy made by freeze.py: same page, saved answers
 let runs = [], run = null, marked = null, chartFailed = false, sort = { key: "taint", down: true }, chartNo = 0, runNo = 0;
 
 async function api(url, opt) {
@@ -20,7 +21,17 @@ function params() {
     back: $("back").checked ? 1 : 0, split: $("split").checked ? 1 : 0, title: $("title").value, subtitle: $("subtitle").value });
 }
 
+const flag = id => $(id).checked ? 1 : 0;
 const taint = r => (r.said + r.did) / r.chars;
+const url = {
+  runs: () => FROZEN ? "data/runs.json" : "/api/runs",
+  run: id => FROZEN ? `data/run/${id}.json` : "/api/run?id=" + encodeURIComponent(id),
+  chart: () => { // file names must match chart_name() in freeze.py
+    if (!FROZEN) return "/chart.svg?" + params();
+    const type = $("type").value, whole = type !== "grid" && $("scope").value === "set";
+    return `data/chart/${type}-${whole ? "all" : current().id}-${type === "made" ? 1 : flag("back")}${flag("split")}.svg`;
+  },
+};
 
 async function draw() {
   if (!current()) return;
@@ -32,7 +43,7 @@ async function draw() {
   $("transcript").classList.toggle("split", $("split").checked);
   $("chart").classList.add("busy");
   try {
-    const svg = await (await api("/chart.svg?" + params())).text();
+    const svg = await (await api(url.chart())).text();
     if (no !== chartNo) return;
     $("chart").replaceChildren(document.importNode(new DOMParser().parseFromString(svg, "image/svg+xml").documentElement, true));
     $("chart").className = type;
@@ -46,7 +57,7 @@ async function select(id) {
   $("tip").hidden = true;
   draw(); table();
   try {
-    const next = await (await api("/api/run?id=" + encodeURIComponent(id))).json();
+    const next = await (await api(url.run(id))).json();
     if (no !== runNo) return;
     run = next;
     const bad = run.said + run.did;
@@ -55,7 +66,7 @@ async function select(id) {
       .map(([k, v]) => { const d = el("div"); d.append(el("dt", k), el("dd", v)); return d; }));
     const s = run.source || {}, link = (href, text, dl) => { const a = el("a", text); a.href = href; if (dl) a.download = ""; else { a.target = "_blank"; a.rel = "noopener"; } return a; };
     $("links").replaceChildren(...[s.dataset && link(s.dataset, `Dataset: ${s.dataset_name}`), s.file && link(s.file, "This session on the dataset site"),
-      link("/raw?id=" + encodeURIComponent(id), "Download the raw file", true)].filter(Boolean));
+      !FROZEN && link("/raw?id=" + encodeURIComponent(id), "Download the raw file", true)].filter(Boolean));
     transcript();
   } catch (e) { if (no === runNo) say(e); }
 }
@@ -153,11 +164,12 @@ function table() {
 }
 
 async function list(pick) {
-  const data = await (await api("/api/runs")).json();
+  const data = await (await api(url.runs())).json();
   runs = data.runs;
   const groups = Map.groupBy ? Map.groupBy(runs, r => r.set) : runs.reduce((m, r) => m.set(r.set, [...(m.get(r.set) || []), r]), new Map());
   $("run").replaceChildren(...[...groups].map(([name, rs]) => { const g = el("optgroup"); g.label = name; g.append(...rs.map(r => { const o = el("option", `${Math.round(100 * taint(r))}% tainted · ${r.title}`); o.value = r.id; return o; })); return g; }));
-  if (runs.length) await select(pick || runs[0].id);
+  if (data.total) $("scope").options[0].textContent = `All ${data.total} sessions`;
+  if (runs.length) await select([pick, data.first].find(id => runs.some(r => r.id === id)) || runs[0].id);
   if (!runs.length) say("No sessions found. Open a file, or start the server with a folder.");
   else if (data.skipped.length) say(`${data.skipped.length} files could not be read. First one: ${data.skipped[0]}`);
 }
@@ -174,20 +186,20 @@ async function openFiles(fs) {
 }
 
 function save(blob, ext) {
-  const a = el("a"), name = $("type").value === "grid" || $("scope").value === "run" ? current().title : current().set;
+  const a = el("a"), name = $("type").value === "grid" || $("scope").value === "run" ? current().title : FROZEN ? "all-sessions" : current().set;
   a.href = URL.createObjectURL(blob);
   a.download = `${$("type").value}-${name.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 50)}.${ext}`;
   a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 async function exportChart(png) {
   try {
-    const blob = new Blob([await (await api("/chart.svg?" + params())).text()], { type: "image/svg+xml" });
+    const blob = new Blob([await (await api(url.chart())).text()], { type: "image/svg+xml" });
     if (!png) return save(blob, "svg");
-    const img = new Image(), url = URL.createObjectURL(blob);
-    await new Promise((ok, no) => { img.onload = ok; img.onerror = () => no(new Error("The chart could not be converted")); img.src = url; });
+    const img = new Image(), src = URL.createObjectURL(blob);
+    await new Promise((ok, no) => { img.onload = ok; img.onerror = () => no(new Error("The chart could not be converted")); img.src = src; });
     const c = el("canvas"); c.width = img.width * 2; c.height = img.height * 2;
     c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
-    URL.revokeObjectURL(url);
+    URL.revokeObjectURL(src);
     c.toBlob(b => save(b, "png"), "image/png");
   } catch (e) { say(e); }
 }
@@ -203,5 +215,5 @@ $("png").onclick = () => exportChart(true);
 $("svg").onclick = () => exportChart(false);
 $("file").onchange = async () => { await openFiles($("file").files); $("file").value = ""; };
 addEventListener("dragover", e => e.preventDefault());
-addEventListener("drop", e => { e.preventDefault(); openFiles(e.dataTransfer.files); });
+addEventListener("drop", e => { e.preventDefault(); if (!FROZEN) openFiles(e.dataTransfer.files); });
 list(new URLSearchParams(location.search).get("run")).catch(say);

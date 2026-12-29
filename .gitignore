@@ -5,3 +5,4 @@ __pycache__/
 # rebuilt by the scripts, or downloaded with fetch_data.sh
 *.mp4
 *.jsonl
+build/
