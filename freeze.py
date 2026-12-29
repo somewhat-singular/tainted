@@ -84,7 +84,11 @@ def build():
     shutil.copytree(HERE / "app/static", OUT)
     shutil.copy(HERE / "LICENSE", OUT)
     page = (OUT / "index.html").read_text()
-    write(OUT / "index.html", page.replace('<html lang="en">', '<html lang="en" data-frozen>', 1).replace(f'href="{WEBSITE}', 'href="../'))
+    page = page.replace('<html lang="en">', '<html lang="en" data-frozen>', 1).replace(f'href="{WEBSITE}', 'href="../')
+    # Analytics belongs to the website, not to the viewer people run themselves: the script is in the website's repository.
+    page = page.replace("</head>", '<script src="../analytics.js" defer></script>\n</head>', 1)
+    page = page.replace("</footer>", '  <p><a href="../privacy.html">Privacy</a></p>\n</footer>', 1)
+    write(OUT / "index.html", page)
     write(OUT / "card.svg", card(server.load(FIRST)))
     runs = [{"id": i, "title": server.load(i).title, "set": GROUPS[g], **stats[i]} for g in GROUPS for i in chosen[g]]
     write(OUT / "data/runs.json", {"runs": runs, "skipped": [], "total": len(stats), "first": FIRST})
