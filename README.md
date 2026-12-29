@@ -25,5 +25,5 @@ It listens on your machine only, and opened files stay in memory.
 - Code: MIT, see `LICENSE`.
 - Page styles: Clarity, see `app/static/CLARITY-LICENSE.txt`.
 - Poppins font: SIL Open Font License, see `app/static/fonts/Poppins-OFL.txt`.
-- Charter font: Bitstream, under its own licence.
+- Charter font: Bitstream, see `app/static/fonts/Charter-LICENSE.txt`.
 - Example sessions: Trace Commons, CC BY 4.0, see `data/trace-commons/SOURCE.md`. They are not in this repository.
